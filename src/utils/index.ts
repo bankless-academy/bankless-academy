@@ -34,7 +34,11 @@ import { UserStatsType } from 'entities/user'
 import { gql } from 'graphql-request'
 import { lensGraphQLClient } from 'utils/gql/lens'
 import { ACHIEVEMENTS } from 'constants/achievements'
-import { INDEXER_URL, INDEXER_URL_BACKUP, BASE_BADGE_CONTRACT_ADDRESS } from 'constants/badges'
+import {
+  INDEXER_URL,
+  INDEXER_URL_BACKUP,
+  BASE_BADGE_CONTRACT_ADDRESS,
+} from 'constants/badges'
 import { triggerHaptic as tactusTriggerHaptic } from 'tactus'
 _mark('utils-index-done')
 
@@ -235,10 +239,15 @@ export async function validateOnchainQuest(
         console.log('1/3 OK tx status confirmed')
         const txDetails = await provider.getTransaction(tx)
         // console.log('txDetails', txDetails)
-        const logs = JSON.stringify((await provider.getTransactionReceipt(tx)).logs)
+        const logs = JSON.stringify(
+          (await provider.getTransactionReceipt(tx)).logs
+        )
         // console.log('logs', logs)
         if (txDetails) {
-          if (txDetails.data.toLowerCase().includes(address.toLowerCase().substring(2)) ||
+          if (
+            txDetails.data
+              .toLowerCase()
+              .includes(address.toLowerCase().substring(2)) ||
             logs.toLowerCase().includes(address.toLowerCase().substring(2))
           ) {
             check.push(true)
@@ -257,9 +266,12 @@ export async function validateOnchainQuest(
           const address1inchLP =
             '0x8Acdb3bcC5101b1Ba8a5070F003a77A2da376fe8'.toLowerCase()
           if (
-            [address1inchV4, address1inchV5, address1inchV6, address1inchLP].includes(
-              txDetails.to.toLowerCase()
-            ) ||
+            [
+              address1inchV4,
+              address1inchV5,
+              address1inchV6,
+              address1inchLP,
+            ].includes(txDetails.to.toLowerCase()) ||
             txDetails.data.includes(address1inchV4.substring(2)) ||
             txDetails.data.includes(address1inchV5.substring(2)) ||
             txDetails.data.includes(address1inchV6.substring(2)) ||
@@ -278,8 +290,7 @@ export async function validateOnchainQuest(
       }
       console.log('checks validated (3)', check?.length)
       return check?.length === 3
-    }
-    else if (quest === 'DecentralizedExchanges') {
+    } else if (quest === 'DecentralizedExchanges') {
       const check = []
       const optimism: Network = {
         name: 'optimism',
@@ -344,10 +355,12 @@ export async function validateOnchainQuest(
       }
       console.log('checks validated (3)', check?.length)
       return check?.length === 3
-    }
-    else if (quest === 'Layer2Blockchains') {
+    } else if (quest === 'Layer2Blockchains') {
       const baseBalance = await getBalance(AlchemyNetwork.BASE_MAINNET, address)
-      const optimismBalance = await getBalance(AlchemyNetwork.OPT_MAINNET, address)
+      const optimismBalance = await getBalance(
+        AlchemyNetwork.OPT_MAINNET,
+        address
+      )
       try {
         const balance = optimismBalance + baseBalance
         console.log('balance: ', balance)
@@ -356,20 +369,44 @@ export async function validateOnchainQuest(
         console.error(e)
         return false
       }
-    }
-    else if (quest === 'StakingOnEthereum') {
-      const arbitrumBalance = await getTokenBalance(AlchemyNetwork.ARB_MAINNET, address, ['0xec70dcb4a1efa46b8f2d97c310c9c4790ba5ffa8'])
+    } else if (quest === 'StakingOnEthereum') {
+      const arbitrumBalance = await getTokenBalance(
+        AlchemyNetwork.ARB_MAINNET,
+        address,
+        ['0xec70dcb4a1efa46b8f2d97c310c9c4790ba5ffa8']
+      )
       console.log('arbitrumBalance: ', arbitrumBalance)
-      const optimismBalance = await getTokenBalance(AlchemyNetwork.OPT_MAINNET, address, ['0x9bcef72be871e61ed4fbbc7630889bee758eb81d'])
+      const optimismBalance = await getTokenBalance(
+        AlchemyNetwork.OPT_MAINNET,
+        address,
+        ['0x9bcef72be871e61ed4fbbc7630889bee758eb81d']
+      )
       console.log('optimismBalance: ', optimismBalance)
-      const polygonBalance = await getTokenBalance(AlchemyNetwork.MATIC_MAINNET, address, ['0x0266f4f08d82372cf0fcbccc0ff74309089c74d1'])
+      const polygonBalance = await getTokenBalance(
+        AlchemyNetwork.MATIC_MAINNET,
+        address,
+        ['0x0266f4f08d82372cf0fcbccc0ff74309089c74d1']
+      )
       console.log('polygonBalance: ', polygonBalance)
-      const ethereumBalance = await getTokenBalance(AlchemyNetwork.ETH_MAINNET, address, ['0xae78736cd615f374d3085123a210448e74fc6393'])
+      const ethereumBalance = await getTokenBalance(
+        AlchemyNetwork.ETH_MAINNET,
+        address,
+        ['0xae78736cd615f374d3085123a210448e74fc6393']
+      )
       console.log('ethereumBalance: ', ethereumBalance)
-      const baseBalance = await getTokenBalance(AlchemyNetwork.BASE_MAINNET, address, ['0xb6fe221fe9eef5aba221c348ba20a1bf5e73624c'])
+      const baseBalance = await getTokenBalance(
+        AlchemyNetwork.BASE_MAINNET,
+        address,
+        ['0xb6fe221fe9eef5aba221c348ba20a1bf5e73624c']
+      )
       console.log('baseBalance: ', baseBalance)
       try {
-        const balance = arbitrumBalance + optimismBalance + polygonBalance + ethereumBalance + baseBalance
+        const balance =
+          arbitrumBalance +
+          optimismBalance +
+          polygonBalance +
+          ethereumBalance +
+          baseBalance
         console.log(balance)
         // allow a bit less than 0.0002 rETH in case someone only buys for 0.0002 ETH worth of rETH
         return balance >= 0.00016
@@ -377,8 +414,7 @@ export async function validateOnchainQuest(
         console.error(e)
         return false
       }
-    }
-    else if (quest === 'OptimismGovernance') {
+    } else if (quest === 'OptimismGovernance') {
       const optimism: Network = {
         name: 'optimism',
         chainId: NETWORKS['optimism'].chainId,
@@ -388,20 +424,29 @@ export async function validateOnchainQuest(
           ),
       }
       const provider = ethers.getDefaultProvider(optimism)
-      const contract = new ethers.Contract('0x4200000000000000000000000000000000000042', [
-        {
-          "inputs": [
-            { "internalType": "address", "name": "account", "type": "address" }
-          ],
-          "name": "delegates",
-          "outputs": [{ "internalType": "address", "name": "", "type": "address" }],
-          "stateMutability": "view",
-          "type": "function"
-        },
-      ], provider)
-      const delegate = await contract['delegates(address)'](address.toLowerCase())
+      const contract = new ethers.Contract(
+        '0x4200000000000000000000000000000000000042',
+        [
+          {
+            inputs: [
+              { internalType: 'address', name: 'account', type: 'address' },
+            ],
+            name: 'delegates',
+            outputs: [{ internalType: 'address', name: '', type: 'address' }],
+            stateMutability: 'view',
+            type: 'function',
+          },
+        ],
+        provider
+      )
+      const delegate = await contract['delegates(address)'](
+        address.toLowerCase()
+      )
       console.log('delegate', delegate)
-      return delegate?.length === 42 && delegate !== '0x0000000000000000000000000000000000000000'
+      return (
+        delegate?.length === 42 &&
+        delegate !== '0x0000000000000000000000000000000000000000'
+      )
     }
     return false
   } catch (error) {
@@ -614,9 +659,7 @@ export async function getArticlesCollectors(
   }
 }
 
-export async function getNFTsCollectors(
-  nftAddress: string
-): Promise<any[]> {
+export async function getNFTsCollectors(nftAddress: string): Promise<any[]> {
   try {
     const NFTCollectors = await axios.get(
       `https://base-mainnet.g.alchemy.com/nft/v2/${ALCHEMY_KEY}/getOwnersForCollection?contractAddress=${nftAddress}&withTokenBalances=true`
@@ -670,7 +713,7 @@ export async function isHolderOfBadge(
     if (ownerNFTs.data) {
       // console.log('ownerNFTs', ownerNFTs.data)
       // console.log('badgeId', ownerNFTs.data?.ownedNfts[0]?.id?.tokenId)
-      return ownerNFTs.data?.ownedNfts.some(nft => {
+      return ownerNFTs.data?.ownedNfts.some((nft) => {
         const tokenId = parseInt(nft.id.tokenId, 16).toString()
         console.log('comparing tokenId', tokenId, 'with badgeId', badgeId)
         return tokenId === badgeId.toString()
@@ -694,29 +737,29 @@ export async function getLensProfile(address: string): Promise<{
   }
   try {
     const query = gql`
-    query GetLensHandle($request: ProfilesManagedRequest!) {
-      profilesManaged(request: $request) {
-        items {
-          handle {
-            localName
-          }
-          metadata {
-            picture {
-              ... on ImageSet {
-                optimized {
-                  uri
+      query GetLensHandle($request: ProfilesManagedRequest!) {
+        profilesManaged(request: $request) {
+          items {
+            handle {
+              localName
+            }
+            metadata {
+              picture {
+                ... on ImageSet {
+                  optimized {
+                    uri
+                  }
                 }
               }
             }
           }
         }
       }
-    }
-  `
+    `
     const variables = {
       request: {
-        for: address
-      }
+        for: address,
+      },
     }
     const r: any = await lensGraphQLClient.request(query, variables)
     const items = r.profilesManaged.items
@@ -726,8 +769,7 @@ export async function getLensProfile(address: string): Promise<{
     }
     const lastProfile = items[items.length - 1]
     const name = lastProfile.handle.localName.split('.')[0] + '.lens'
-    const avatar =
-      lastProfile.metadata?.picture?.optimized?.uri || null
+    const avatar = lastProfile.metadata?.picture?.optimized?.uri || null
     return { name, avatar }
   } catch (error) {
     console.error(error)
@@ -833,51 +875,56 @@ export function calculateExplorerAchievements(achievements: string[]) {
   return achievements
     .map((a) => ACHIEVEMENTS[a]?.points)
     .reduce((acc, points) => (acc += points), 0)
-
 }
 
 export function calculateExplorerScore(stats: UserStatsType) {
-  return 3 * (stats?.datadisks?.length || 0) +
+  return (
+    3 * (stats?.datadisks?.length || 0) +
     (stats?.handbooks?.length || 0) +
     (stats?.badges || 0) +
     (stats?.referrals?.length || 0) +
     calculateExplorerAchievements(stats?.achievements || []) +
     (stats?.valid_stamps?.length || 0)
-
+  )
 }
 
-export const getTokenBalance = async (network: AlchemyNetwork, ownerAddress: string, tokenContractAddresses: string[]) => {
+export const getTokenBalance = async (
+  network: AlchemyNetwork,
+  ownerAddress: string,
+  tokenContractAddresses: string[]
+) => {
   const { Alchemy } = await import('alchemy-sdk')
   const settings = {
     apiKey: ALCHEMY_KEY_BACKEND,
     network,
-  };
-  const alchemy = new Alchemy(settings);
+  }
+  const alchemy = new Alchemy(settings)
 
   const res = await alchemy.core.getTokenBalances(
     ownerAddress,
     tokenContractAddresses
-  );
+  )
 
   // TEMP: hardcode 18 decimals for token
   return parseInt(res?.tokenBalances[0]?.tokenBalance, 16) / Math.pow(10, 18)
 }
 
-export const getBalance = async (network: AlchemyNetwork, ownerAddress: string) => {
+export const getBalance = async (
+  network: AlchemyNetwork,
+  ownerAddress: string
+) => {
   const { Alchemy } = await import('alchemy-sdk')
   const settings = {
     apiKey: ALCHEMY_KEY_BACKEND,
     network,
-  };
-  const alchemy = new Alchemy(settings);
+  }
+  const alchemy = new Alchemy(settings)
 
-  const res = await alchemy.core.getBalance(
-    ownerAddress,
-  );
+  const res = await alchemy.core.getBalance(ownerAddress)
 
-  const balance = ethers.BigNumber.from(res).toString();
+  const balance = ethers.BigNumber.from(res).toString()
   // console.log(`balance: ${balance}`);
-  return parseFloat(balance) / Math.pow(10, 18);
+  return parseFloat(balance) / Math.pow(10, 18)
 }
 
 export const generateTwitterLink = (text: string, link: string) => {
@@ -888,7 +935,10 @@ export const generateTwitterLink = (text: string, link: string) => {
 }
 
 export const generateFarcasterText = (text: string) => {
-  return text?.replace('@BanklessAcademy', '@banklessacademy')?.replace('@Gitcoin', '@gitcoin')?.replace('@PublicNouns', '@publicnouns')
+  return text
+    ?.replace('@BanklessAcademy', '@banklessacademy')
+    ?.replace('@Gitcoin', '@gitcoin')
+    ?.replace('@PublicNouns', '@publicnouns')
 }
 
 export const generateFarcasterLink = (text: string, link: string) => {
@@ -899,27 +949,50 @@ export const generateFarcasterLink = (text: string, link: string) => {
 
 export const generateHeyLink = (text: string, link: string) => {
   return `https://hey.xyz/?text=${encodeURIComponent(
-    text?.replace('@BanklessAcademy', '@banklessacademy')?.replace('@Gitcoin', '@gitcoin')
+    text
+      ?.replace('@BanklessAcademy', '@banklessacademy')
+      ?.replace('@Gitcoin', '@gitcoin')
   )}&url=${encodeURIComponent(link)}`
 }
 
 export const generateTelegramLink = (text: string, link: string) => {
   return `https://t.me/share/url?text=${encodeURIComponent(
-    text?.replace('@BanklessAcademy', 'Bankless Academy')?.replace('@Gitcoin', 'Gitcoin')
+    text
+      ?.replace('@BanklessAcademy', 'Bankless Academy')
+      ?.replace('@Gitcoin', 'Gitcoin')
   )}&url=${encodeURIComponent(link)}`
 }
 
 export const generateLinkedinLink = (text: string, link: string) => {
-  return `https://www.linkedin.com/feed/?shareActive&mini=true&text=${encodeURIComponent(text?.replace('@BanklessAcademy', 'Bankless Academy')?.replace('@Gitcoin', 'Gitcoin'))}%0A%0A${encodeURIComponent(link)}`
+  return `https://www.linkedin.com/feed/?shareActive&mini=true&text=${encodeURIComponent(
+    text
+      ?.replace('@BanklessAcademy', 'Bankless Academy')
+      ?.replace('@Gitcoin', 'Gitcoin')
+  )}%0A%0A${encodeURIComponent(link)}`
 }
 
 export const generateFacebookLink = (text: string, link: string) => {
   // quote not supported
-  return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}&quote=${encodeURIComponent(text?.replace('@BanklessAcademy', 'Bankless Academy')?.replace('@Gitcoin', 'Gitcoin'))}`
+  return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
+    link
+  )}&quote=${encodeURIComponent(
+    text
+      ?.replace('@BanklessAcademy', 'Bankless Academy')
+      ?.replace('@Gitcoin', 'Gitcoin')
+  )}`
 }
 
 export const generateWhatsappLink = (text: string, link: string) => {
-  return `https://wa.me/?text=${encodeURIComponent(text?.replace(` 🎉`, '.')?.replace(`👨‍🚀`, '')?.replace(`🚀`, '')?.replace('@BanklessAcademy', 'Bankless Academy')?.replace('@Gitcoin', 'Gitcoin') + ' ' + link)}`
+  return `https://wa.me/?text=${encodeURIComponent(
+    text
+      ?.replace(` 🎉`, '.')
+      ?.replace(`👨‍🚀`, '')
+      ?.replace(`🚀`, '')
+      ?.replace('@BanklessAcademy', 'Bankless Academy')
+      ?.replace('@Gitcoin', 'Gitcoin') +
+      ' ' +
+      link
+  )}`
 }
 
 export const openLesson = async (
@@ -969,17 +1042,22 @@ export const formatTime = (ms: number) => {
 
   return `${minutes.toString().padStart(2, '0')}:${seconds
     .toString()
-    .padStart(2, '0')},${milliseconds.toString().padStart(3, '0').substring(0, 2)}`
+    .padStart(2, '0')},${milliseconds
+    .toString()
+    .padStart(3, '0')
+    .substring(0, 2)}`
 }
 
-export const fetchGivethDonations = async (address: string): Promise<number> => {
+export const fetchGivethDonations = async (
+  address: string
+): Promise<number> => {
   const query = `
     query {
   userByAddress(address: "${address}") {
     donationsCount
   }
 }
-  `;
+  `
 
   try {
     const response = await fetch('https://mainnet.serve.giveth.io/graphql', {
@@ -990,20 +1068,20 @@ export const fetchGivethDonations = async (address: string): Promise<number> => 
       body: JSON.stringify({
         query: query,
       }),
-    });
+    })
 
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      throw new Error(`HTTP error! status: ${response.status}`)
     }
 
-    const result = await response.json();
+    const result = await response.json()
     // console.log(result.data);
     return result.data?.userByAddress?.donationsCount || 0
   } catch (error) {
-    console.error('Error fetching data:', error);
+    console.error('Error fetching data:', error)
     return 0
   }
-};
+}
 
 export const fetchFromUrl = async <T = any>(
   url: string,
@@ -1022,21 +1100,24 @@ export const fetchFromUrl = async <T = any>(
           ...(variables && { variables }),
         }),
       }),
-    });
+    })
 
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      throw new Error(`HTTP error! status: ${response.status}`)
     }
 
-    const result = await response.json();
-    return result.data || result;
+    const result = await response.json()
+    return result.data || result
   } catch (error) {
-    console.error(`Failed to fetch from ${url}:`, error);
-    throw error;
+    console.error(`Failed to fetch from ${url}:`, error)
+    throw error
   }
-};
+}
 
-export const fetchExplorerData = async (address: string, isBackup: boolean = false): Promise<{
+export const fetchExplorerData = async (
+  address: string,
+  isBackup: boolean = false
+): Promise<{
   handbooks: string[]
   datadisks: string[]
   badges: number[]
@@ -1051,7 +1132,7 @@ export const fetchExplorerData = async (address: string, isBackup: boolean = fal
     badges: [],
     polBadges: [],
     baseBadges: [],
-    kudosBadges: []
+    kudosBadges: [],
   }
   const query = `
     query MyQuery {
@@ -1065,61 +1146,64 @@ export const fetchExplorerData = async (address: string, isBackup: boolean = fal
         kudosBadges
       }
     }
-  `;
+  `
+
+  // Badge ids are BigInt columns: envio v2 served them as JSON numbers, v3
+  // serves them as strings ("3"). Every caller compares them to numeric
+  // lesson badgeIds with includes()/Set, so normalize to numbers here.
+  const toIds = (ids?: (string | number)[]) => (ids || []).map(Number)
+  const toOwnerAssets = (ownerAssets: any) => ({
+    handbooks: ownerAssets?.handbooks || [],
+    datadisks: ownerAssets?.datadisks || [],
+    badges: toIds(ownerAssets?.badges),
+    polBadges: toIds(ownerAssets?.polBadges),
+    baseBadges: toIds(ownerAssets?.baseBadges),
+    kudosBadges: toIds(ownerAssets?.kudosBadges),
+  })
 
   try {
     try {
-      const result = await fetchFromUrl(isBackup ? INDEXER_URL_BACKUP : INDEXER_URL, query);
-      const ownerAssets = result?.OwnerAssets?.[0] || {};
-      return {
-        handbooks: ownerAssets?.handbooks || [],
-        datadisks: ownerAssets?.datadisks || [],
-        badges: ownerAssets?.badges || [],
-        polBadges: ownerAssets?.polBadges || [],
-        baseBadges: ownerAssets?.baseBadges || [],
-        kudosBadges: ownerAssets?.kudosBadges || []
-      };
+      const result = await fetchFromUrl(
+        isBackup ? INDEXER_URL_BACKUP : INDEXER_URL,
+        query
+      )
+      return toOwnerAssets(result?.OwnerAssets?.[0])
     } catch (error) {
-      console.error('Primary indexer failed, trying backup:', error);
-      const result = await fetchFromUrl(INDEXER_URL_BACKUP, query);
-      const ownerAssets = result?.OwnerAssets?.[0] || {};
-      return {
-        handbooks: ownerAssets?.handbooks || [],
-        datadisks: ownerAssets?.datadisks || [],
-        badges: ownerAssets?.badges || [],
-        polBadges: ownerAssets?.polBadges || [],
-        baseBadges: ownerAssets?.baseBadges || [],
-        kudosBadges: ownerAssets?.kudosBadges || []
-      };
+      console.error('Primary indexer failed, trying backup:', error)
+      const result = await fetchFromUrl(INDEXER_URL_BACKUP, query)
+      return toOwnerAssets(result?.OwnerAssets?.[0])
     }
   } catch (error) {
-    console.error('Both indexers failed:', error);
-    return { ...OwnerAssets, failed: true };
+    console.error('Both indexers failed:', error)
+    return { ...OwnerAssets, failed: true }
   }
-};
+}
 
-export const countExplorerBadges = async (badgeId: number): Promise<number | null> => {
+export const countExplorerBadges = async (
+  badgeId: number
+): Promise<number | null> => {
   const query = `
     query Count {
       OwnerAssets(where: {badges: {_contains: [${badgeId}]}}) {
         address
       }
     }
-  `;
+  `
 
   try {
     try {
-      const result = await fetchFromUrl(INDEXER_URL, query);
-      return result?.OwnerAssets?.length || null;
+      const result = await fetchFromUrl(INDEXER_URL, query)
+      return result?.OwnerAssets?.length || null
     } catch (error) {
-      console.error('Primary indexer failed, trying backup:', error);
-      const result = await fetchFromUrl(INDEXER_URL_BACKUP, query);
-      return result?.OwnerAssets?.length || null;
+      console.error('Primary indexer failed, trying backup:', error)
+      const result = await fetchFromUrl(INDEXER_URL_BACKUP, query)
+      return result?.OwnerAssets?.length || null
     }
   } catch (error) {
-    console.error('Both indexers failed:', error);
-    return null;
+    console.error('Both indexers failed:', error)
+    return null
   }
-};
+}
 
-export const countCommonElements = (arr1, arr2) => arr2.filter(item => new Set(arr1).has(item)).length;
+export const countCommonElements = (arr1, arr2) =>
+  arr2.filter((item) => new Set(arr1).has(item)).length
