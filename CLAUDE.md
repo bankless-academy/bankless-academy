@@ -666,6 +666,14 @@ English too); see "i18n gotchas" for that and the rest.
 - **Never call `i18next.t()` at module scope.** Animation titles in
   `constants/animations.ts` were frozen at first import, so a pt-br lesson
   showed a German animation title. Raw keys, `t()` at render.
+- **Vercel's Node 22 runtime has module syntax detection OFF**, so a
+  package that ships ESM as plain `.js` without `"type": "module"` loads as
+  CommonJS there and every named import from it fails, while local Node 22/26
+  works. `@walletconnect/logger@3.0.2` is exactly that, and AppKit 1.8 took
+  down every SSR page (`Named export 'generateChildLogger' not found`); hence
+  the `"@walletconnect/logger": "2.1.2"` resolution (CJS, no `exports`).
+  Reproduce with `node --no-experimental-detect-module` on Node 22, then
+  verify a deploy on its own URL with `vercel curl` before it takes the domain.
 - `notion-client` must stay current: Notion blocked the unofficial
   `loadPageChunk` endpoint and every Notion-backed page 500'd until 7.11.1.
 - **A symlink inside `public/` breaks the Vercel build from Next 16.2 on.** The
