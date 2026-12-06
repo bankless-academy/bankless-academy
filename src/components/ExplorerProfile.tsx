@@ -24,6 +24,7 @@ import { useRouter } from 'next/router'
 import { FollowersYouKnow } from 'ethereum-identity-kit'
 
 import Badges from 'components/Badges'
+import { withRecentMints } from 'utils/recentMints'
 import Card from 'components/Card'
 import { DEFAULT_AVATAR, MAX_COLLECTIBLES } from 'constants/index'
 import { localePath, normalizeLangCode } from 'constants/languages'
@@ -705,7 +706,11 @@ Join me! Discover the knowledge and tools to #OwnYourFuture 👨‍🚀🚀`
                   }
                 />
                 <Badges
-                  badges={user.badgeTokenIds}
+                  badges={
+                    isMyProfile
+                      ? withRecentMints(user.address, user.badgeTokenIds || [])
+                      : user.badgeTokenIds
+                  }
                   badgeToHighlight={badgeToHighlight}
                   type="badges"
                   isMyProfile={isMyProfile}
