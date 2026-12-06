@@ -144,6 +144,7 @@
     "bufferutil": false
   },
   "resolutions": {
-    "@wagmi/connectors": "6.2.0"
+    "@wagmi/connectors": "6.2.0",
+    "@walletconnect/logger": "3.0.2"
   }
 }

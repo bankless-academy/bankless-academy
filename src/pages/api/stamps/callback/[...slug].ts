@@ -1,67 +1,76 @@
 /* eslint-disable no-console */
-import * as base64 from "@ethersproject/base64"
-import { createHash } from "crypto"
+import * as base64 from '@ethersproject/base64'
+import { createHash } from 'crypto'
 import { NextApiRequest, NextApiResponse } from 'next'
 
-import * as twitterOAuth from "utils/stamps/platforms/twitter"
-import * as google from "utils/stamps/platforms/google"
-import * as facebook from "utils/stamps/platforms/facebook"
-import * as linkedin from "utils/stamps/platforms/linkedin"
-import * as discord from "utils/stamps/platforms/discord"
-import * as ens from "utils/stamps/platforms/ens"
+import * as twitterOAuth from 'utils/stamps/platforms/twitter'
+import * as google from 'utils/stamps/platforms/google'
+import * as facebook from 'utils/stamps/platforms/facebook'
+import * as linkedin from 'utils/stamps/platforms/linkedin'
+import * as discord from 'utils/stamps/platforms/discord'
+import * as ens from 'utils/stamps/platforms/ens'
 // import * as tiktok from "utils/stamps/platforms/tiktok"
-import { RequestPayload } from "utils/stamps/passport-types";
-import { ALLOWED_PLATFORMS, STAMP_PLATFORMS } from "constants/passport"
-import { TABLE, TABLES, db, isValidAddress } from "utils/db"
-import { trackBE } from "utils/mixpanel"
-import { DEMO_ACCOUNTS_IDS } from "constants/index"
-export const VERSION = "v0.0.0";
+import { RequestPayload } from 'utils/stamps/passport-types'
+import { ALLOWED_PLATFORMS, STAMP_PLATFORMS } from 'constants/passport'
+import { TABLE, TABLES, db, isValidAddress } from 'utils/db'
+import { trackBE } from 'utils/mixpanel'
+import { DEMO_ACCOUNTS_IDS } from 'constants/index'
+export const VERSION = 'v0.0.0'
 
 export type GenerateTwitterAuthUrlRequestBody = {
-  callback?: string;
-};
+  callback?: string
+}
 
 // SOURCE: https://github.com/gitcoinco/passport/blob/main/identity/src/credentials.ts
 // Create an ordered array of the given input (of the form [[key:string, value:string], ...])
 export const objToSortedArray = (obj: { [k: string]: string }): string[][] => {
-  const keys: string[] = Object.keys(obj).sort();
+  const keys: string[] = Object.keys(obj).sort()
   return keys.reduce((out: string[][], key: string) => {
-    out.push([key, obj[key]]);
-    return out;
-  }, [] as string[][]);
-};
+    out.push([key, obj[key]])
+    return out
+  }, [] as string[][])
+}
 
 // SOURCE: https://github.com/gitcoinco/passport/blob/main/platforms/src/Twitter/Providers/twitterAccountAge.ts
-const checkTwitterAccountAge = (numberOfDays: number, createdAt: string): { valid: boolean; errors: string[] } => {
-  const creationDate = new Date(createdAt);
+const checkTwitterAccountAge = (
+  numberOfDays: number,
+  createdAt: string
+): { valid: boolean; errors: string[] } => {
+  const creationDate = new Date(createdAt)
   // Get the current date
-  const currentDate = new Date();
+  const currentDate = new Date()
   // Calculate the difference in milliseconds
-  const diffTime = Math.abs(currentDate.getTime() - creationDate.getTime());
+  const diffTime = Math.abs(currentDate.getTime() - creationDate.getTime())
   // Convert to days
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
 
   if (diffDays >= numberOfDays) {
     return {
       valid: true,
       errors: undefined,
-    };
+    }
   } else {
     return {
       valid: false,
-      errors: [`Your Twitter account is less than ${numberOfDays} days old (created at ${createdAt?.substring(0, 10)}). Please try another stamp.`],
-    };
+      errors: [
+        `Your Twitter account is less than ${numberOfDays} days old (created at ${createdAt?.substring(
+          0,
+          10
+        )}). Please try another stamp.`,
+      ],
+    }
   }
-};
+}
 
 const key = process.env.IAM_JWK
 
-export const generateHash = (record) => base64.encode(
-  createHash("sha256")
-    .update(key, "utf-8")
-    .update(JSON.stringify(objToSortedArray(record)))
-    .digest()
-);
+export const generateHash = (record) =>
+  base64.encode(
+    createHash('sha256')
+      .update(key, 'utf-8')
+      .update(JSON.stringify(objToSortedArray(record)))
+      .digest()
+  )
 
 export default async function handler(
   req: NextApiRequest,
@@ -76,7 +85,7 @@ export default async function handler(
       address: userAddress,
     } = req.query
     console.log(req.query)
-    const address = (userAddress as string)?.split('?')[0] || state as string
+    const address = (userAddress as string)?.split('?')[0] || (state as string)
     console.log(address)
 
     const socialId: any = {}
@@ -86,7 +95,8 @@ export default async function handler(
     let status = ''
     const version = VERSION?.replace('v', '')
 
-    if (!ALLOWED_PLATFORMS.includes(platform)) return res.status(200).send(`Unknown platform.`)
+    if (!ALLOWED_PLATFORMS.includes(platform))
+      return res.status(200).send(`Unknown platform.`)
 
     const type = STAMP_PLATFORMS[platform].provider
 
@@ -107,7 +117,7 @@ export default async function handler(
     const isDemoAccount = DEMO_ACCOUNTS_IDS.includes(userId)
 
     if (platform === 'google') {
-      const googleProvider = new google.GoogleProvider();
+      const googleProvider = new google.GoogleProvider()
       result = await googleProvider.verify({
         proofs: {
           code,
@@ -119,22 +129,31 @@ export default async function handler(
         record = {
           type,
           version,
-          "email": result.record.email
+          email: result.record.email,
         }
       } else result = { valid: false, errors: result?.errors }
     } else if (platform === 'twitter') {
       const context = {}
       const sessionKey = state
       try {
-        const twitterClient = await twitterOAuth.getAuthClient(sessionKey as string, code as string, context);
-        const data = await twitterOAuth.getTwitterUserData(context, twitterClient);
+        const twitterClient = await twitterOAuth.getAuthClient(
+          sessionKey as string,
+          code as string,
+          context
+        )
+        const data = await twitterOAuth.getTwitterUserData(
+          context,
+          twitterClient
+        )
         console.log('data', data)
         const numberOfDays = 180
         const checkAge = checkTwitterAccountAge(numberOfDays, data.createdAt)
         if (!checkAge.valid) {
           const status = checkAge.errors
           console.log('twitter age', status)
-          res.redirect(`/confirmation?isStampValidated=${isStampValidated}&status=${status}&platform=${platform}`)
+          res.redirect(
+            `/confirmation?isStampValidated=${isStampValidated}&status=${status}&platform=${platform}`
+          )
           return
         } else {
           result.valid = true
@@ -144,17 +163,18 @@ export default async function handler(
           record = {
             type,
             version,
-            "id": data.id
+            id: data.id,
           }
         } else result = { valid: false }
-
       } catch (error) {
         console.log('twitter error', error)
-        res.redirect(`/confirmation?isStampValidated=${isStampValidated}&status=${error}&platform=${platform}`)
+        res.redirect(
+          `/confirmation?isStampValidated=${isStampValidated}&status=${error}&platform=${platform}`
+        )
         return
       }
     } else if (platform === 'facebook') {
-      const FacebookProvider = new facebook.FacebookProvider();
+      const FacebookProvider = new facebook.FacebookProvider()
       result = await FacebookProvider.verify({
         proofs: {
           accessToken: code,
@@ -166,11 +186,11 @@ export default async function handler(
         record = {
           type,
           version,
-          "user_id": result.record.user_id
+          user_id: result.record.user_id,
         }
       } else result = { valid: false, errors: result?.errors }
     } else if (platform === 'linkedin') {
-      const LinkedinProvider = new linkedin.LinkedinProvider();
+      const LinkedinProvider = new linkedin.LinkedinProvider()
       result = await LinkedinProvider.verify({
         proofs: {
           code,
@@ -182,11 +202,11 @@ export default async function handler(
         record = {
           type,
           version,
-          "id": result.record.id
+          id: result.record.id,
         }
       } else result = { valid: false, errors: result?.errors }
     } else if (platform === 'discord') {
-      const DiscordProvider = new discord.DiscordProvider();
+      const DiscordProvider = new discord.DiscordProvider()
       result = await DiscordProvider.verify({
         proofs: {
           code,
@@ -198,16 +218,22 @@ export default async function handler(
         record = {
           type,
           version,
-          "id": result.record.id
+          id: result.record.id,
         }
       } else result = { valid: false, errors: result?.errors }
     } else if (platform === 'farcaster') {
       try {
         const options = {
           method: 'GET',
-          headers: { accept: 'application/json', api_key: process.env.NEYNAR_API_KEY }
+          headers: {
+            accept: 'application/json',
+            api_key: process.env.NEYNAR_API_KEY,
+          },
         }
-        const response = await fetch(`https://api.neynar.com/v2/farcaster/user/bulk-by-address?addresses=${address}`, options)
+        const response = await fetch(
+          `https://api.neynar.com/v2/farcaster/user/bulk-by-address?addresses=${address}`,
+          options
+        )
         const data = await response.json()
         console.log('farcaster data', data)
 
@@ -220,17 +246,19 @@ export default async function handler(
           record = {
             type,
             version,
-            id: fid
+            id: fid,
           }
           result.valid = true
         } else {
           result.valid = false
-          result.errors = ["No Farcaster account associated to this address. Make sure to add this address to your Farcaster account as a *verified address*."]
+          result.errors = [
+            'No Farcaster account associated to this address. Make sure to add this address to your Farcaster account as a *verified address*.',
+          ]
         }
       } catch (e) {
         console.error(e)
         result.valid = false
-        result.errors = ["Error verifying Farcaster account."]
+        result.errors = ['Error verifying Farcaster account.']
       }
       // } else if (platform === 'brightid') {
       //   const BrightidProvider = new brightid.BrightIdProvider();
@@ -249,22 +277,22 @@ export default async function handler(
       //       meets: "true"
       //     }
       //   } else result = {valid:false}
-    // } else if (platform === 'tiktok') {
-    //   const TikTokProvider = new tiktok.TikTokProvider();
-    //   result = await TikTokProvider.verify({
-    //     proofs: {
-    //       code,
-    //     },
-    //   } as unknown as RequestPayload)
-    //   console.log(result)
-    //   if (result?.valid && result.record?.id) {
-    //     socialId[platform] = result.record.id
-    //     record = {
-    //       type,
-    //       version,
-    //       "id": result.record.id
-    //     }
-    //   } else result = { valid: false, errors: result?.errors }
+      // } else if (platform === 'tiktok') {
+      //   const TikTokProvider = new tiktok.TikTokProvider();
+      //   result = await TikTokProvider.verify({
+      //     proofs: {
+      //       code,
+      //     },
+      //   } as unknown as RequestPayload)
+      //   console.log(result)
+      //   if (result?.valid && result.record?.id) {
+      //     socialId[platform] = result.record.id
+      //     record = {
+      //       type,
+      //       version,
+      //       "id": result.record.id
+      //     }
+      //   } else result = { valid: false, errors: result?.errors }
     } else if (platform === 'poh') {
       // const PohProvider = new poh.PohProvider();
       // result = await PohProvider.verify({
@@ -279,11 +307,11 @@ export default async function handler(
       //     address: result.record.address
       //   }
       // } else result = { valid: false, errors: result?.errors }
-      result = { valid: false, errors: ["POH stamp is currently deprecated"] }
+      result = { valid: false, errors: ['POH stamp is currently deprecated'] }
     } else if (platform === 'ens') {
-      const EnsProvider = new ens.EnsProvider();
+      const EnsProvider = new ens.EnsProvider()
       result = await EnsProvider.verify({
-        address
+        address,
       } as unknown as RequestPayload)
       console.log(result)
       if (result?.valid && result.record?.ens) {
@@ -291,7 +319,7 @@ export default async function handler(
         record = {
           type,
           version,
-          ens: result.record.ens
+          ens: result.record.ens,
         }
       } else result = { valid: false, errors: result?.errors }
     }
@@ -300,9 +328,10 @@ export default async function handler(
     console.log(hash)
     if (!result?.valid) {
       isStampValidated = false
-      status = `${result?.errors || result?.errors?.length ? result?.errors?.[0] : 'error'}`
-    }
-    else if (hash?.length !== 51) {
+      status = `${
+        result?.errors || result?.errors?.length ? result?.errors?.[0] : 'error'
+      }`
+    } else if (hash?.length !== 51) {
       console.log(hash)
       console.log(hash?.length)
       isStampValidated = false
@@ -315,12 +344,15 @@ export default async function handler(
       const sybilQuery = db(TABLES.users)
         .select('id', 'address')
         .whereNot(TABLE.users.id, userId)
-        .whereNull(TABLE.users.sybil_user_id)
+        // never flag a wallet against its own address in another letter case
+        .whereRaw('lower(address) <> lower(?)', [address])
         // query for json instead of jsonb: .where(db.raw('ba_stamps::TEXT LIKE ANY(?)', [stampHashesSearch]))
         .where(db.raw(`(ba_stamps @> ?)`, [stampHash]))
-        .orWhereNot(TABLE.users.id, userId)
-        .where(TABLE.users.sybil_user_id, '=', 12)
-        .where(db.raw(`(ba_stamps @> ?)`, [stampHash]))
+        .where((q) =>
+          q
+            .whereNull(TABLE.users.sybil_user_id)
+            .orWhere(TABLE.users.sybil_user_id, '=', 12)
+        )
       // console.log(sybilQuery.toString())
       sybil = await sybilQuery
       console.log('sybil', sybil)
@@ -346,10 +378,12 @@ export default async function handler(
               isStampValidated,
               status,
               fraud,
-              platform
+              platform,
             })
           } else {
-            res.redirect(`/confirmation?isStampValidated=${isStampValidated}&status=${status}&platform=${platform}&fraud=${fraud}`)
+            res.redirect(
+              `/confirmation?isStampValidated=${isStampValidated}&status=${status}&platform=${platform}&fraud=${fraud}`
+            )
             return
           }
         }
@@ -371,7 +405,9 @@ export default async function handler(
     if (json) {
       return res.status(200).send({ isStampValidated, status, platform })
     } else {
-      res.redirect(`/confirmation?isStampValidated=${isStampValidated}&status=${status}&platform=${platform}`)
+      res.redirect(
+        `/confirmation?isStampValidated=${isStampValidated}&status=${status}&platform=${platform}`
+      )
     }
   } catch (error) {
     console.error('tc error', error)
