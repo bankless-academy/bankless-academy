@@ -294,6 +294,10 @@ export default async function handler(
           }
         `
         const maxBlockDiff = 100
+        // HyperSync rate limiting makes the indexer poll Base in ~1 min bursts,
+        // so its lag vs Alchemy swings 0-250 blocks while healthy. 600 blocks
+        // (~20 min on Base) only fires on a real stall.
+        const maxAlchemyLag = 600
 
         const [result, alchemyBaseLatest] = await Promise.all([
           fetchFromUrl(INDEXER_URL, queryChainMetadata),
@@ -334,10 +338,10 @@ export default async function handler(
           const processingLagVsAlchemy = alchemyBaseLatest - latestProcessed
           alchemyDetails.baseProcessingLagVsAlchemy = processingLagVsAlchemy
 
-          if (processingLagVsAlchemy > maxBlockDiff) {
+          if (processingLagVsAlchemy > maxAlchemyLag) {
             return res.status(400).json({
               success: false,
-              error: `Indexer is not in sync - Base processed block lags Alchemy chain tip by more than ${maxBlockDiff} blocks`,
+              error: `Indexer is not in sync - Base processed block lags Alchemy chain tip by more than ${maxAlchemyLag} blocks`,
               details: { ...allChainsValidation.details, ...alchemyDetails },
             })
           }
@@ -345,10 +349,10 @@ export default async function handler(
           if (Number.isFinite(indexerHead)) {
             const headSkewVsAlchemy = Math.abs(indexerHead - alchemyBaseLatest)
             alchemyDetails.baseHeadSkewVsAlchemy = headSkewVsAlchemy
-            if (headSkewVsAlchemy > maxBlockDiff) {
+            if (headSkewVsAlchemy > maxAlchemyLag) {
               return res.status(400).json({
                 success: false,
-                error: `Indexer chain head disagrees with Alchemy by more than ${maxBlockDiff} blocks`,
+                error: `Indexer chain head disagrees with Alchemy by more than ${maxAlchemyLag} blocks`,
                 details: { ...allChainsValidation.details, ...alchemyDetails },
               })
             }

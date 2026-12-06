@@ -16,6 +16,7 @@ import { WALLET_SIGNATURE_MESSAGE } from 'constants/index'
 import { BADGE_EXPLORER, BASE_BADGE_CONTRACT_ADDRESS } from 'constants/badges'
 import { EMPTY_PASSPORT } from 'constants/passport'
 import { api, triggerHaptic } from 'utils/index'
+import { recordRecentMint, withRecentMints } from 'utils/recentMints'
 import PassportModal from 'components/PassportModal'
 import Confetti from 'components/Confetti'
 
@@ -101,6 +102,7 @@ const MintBadge = ({
 
   useEffect(() => {
     if (isSuccess) {
+      if (address) recordRecentMint(address, badgeId)
       const zerionLink = `https://app.zerion.io/nfts/base/${BASE_BADGE_CONTRACT_ADDRESS}:${badgeId}?address=${address}`
       toast.closeAll()
       setShowConfetti(true)
@@ -140,10 +142,10 @@ const MintBadge = ({
         axios
           .get(`/api/user/${address}?badges=true`)
           .then(function (userBadges) {
-            const badgeAlreadyClaimed: boolean =
-              userBadges?.data?.badgeTokenIds.find(
-                (badge: number) => badge === badgeId
-              ) || false
+            const badgeAlreadyClaimed: boolean = withRecentMints(
+              address,
+              userBadges?.data?.badgeTokenIds || []
+            ).includes(badgeId)
             if (badgeAlreadyClaimed) {
               setIsBadgeMintedLS(true)
             } else {

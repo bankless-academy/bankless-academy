@@ -37,6 +37,7 @@ export const PopoverTrigger: React.FC<{ children: React.ReactNode }> =
 
 import ExternalLink from 'components/ExternalLink'
 import InternalLink from 'components/InternalLink'
+import { withRecentMints } from 'utils/recentMints'
 import {
   DEFAULT_AVATAR,
   DEFAULT_ENS,
@@ -326,8 +327,9 @@ const ConnectWalletButton = ({
             console.error('error', error)
           }
         }
-        const badgeTokenIds = res?.data?.badgeTokenIds
-        if (Array.isArray(badgeTokenIds)) {
+        const indexedBadgeIds = res?.data?.badgeTokenIds
+        if (Array.isArray(indexedBadgeIds)) {
+          const badgeTokenIds = withRecentMints(address, indexedBadgeIds)
           const badgesMinted = BADGE_IDS.filter((badgeId) =>
             badgeTokenIds.includes(badgeId)
           )
