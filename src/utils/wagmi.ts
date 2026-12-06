@@ -1,5 +1,6 @@
 import { PROJECT_NAME } from 'constants/index'
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi'
+import { coinbaseWallet } from 'wagmi/connectors'
 import {
   mainnet,
   optimism,
@@ -17,13 +18,9 @@ import {
 import { ENABLE_TESTNET } from 'constants/networks'
 import { frameConnector } from './frameConnector'
 
-const testChains = ENABLE_TESTNET ? [
-  sepolia,
-  arbitrumSepolia,
-  baseSepolia,
-  optimismSepolia,
-  polygonMumbai,
-] : []
+const testChains = ENABLE_TESTNET
+  ? [sepolia, arbitrumSepolia, baseSepolia, optimismSepolia, polygonMumbai]
+  : []
 
 export const networks: [Chain, ...Chain[]] = [
   mainnet,
@@ -31,11 +28,12 @@ export const networks: [Chain, ...Chain[]] = [
   base,
   optimism,
   polygon,
-  ...testChains
+  ...testChains,
 ]
 
 // 1. Get projectID at https://cloud.walletconnect.com
-export const WALLET_CONNECT_PROJECT_ID = process.env.NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID
+export const WALLET_CONNECT_PROJECT_ID =
+  process.env.NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID
 
 // 2. Configure wagmi client
 export const metadata = {
@@ -49,14 +47,21 @@ export const metadata = {
 const isFrame = typeof window !== 'undefined' && window.self !== window.top
 
 // Check if we're in webapp or embed mode
-const isWebappOrEmbed = typeof window !== 'undefined' && (
-  new URLSearchParams(window.location.search).get('webapp') === 'true' ||
-  new URLSearchParams(window.location.search).get('embed') === 'true' ||
-  localStorage.getItem('pwa') === 'true'
-)
+const isWebappOrEmbed =
+  typeof window !== 'undefined' &&
+  (new URLSearchParams(window.location.search).get('webapp') === 'true' ||
+    new URLSearchParams(window.location.search).get('embed') === 'true' ||
+    localStorage.getItem('pwa') === 'true')
 
 // Add Frame connector if we're in a Frame or in webapp/embed mode
-const connectors = (isFrame || isWebappOrEmbed) ? [frameConnector()] : []
+// The Base/Coinbase connector is registered here, synchronously. AppKit adds
+// its own copy through a dynamic import, which can land after wagmi's
+// reconnect-on-load has run: the Base smart wallet then can't be restored and
+// a (hard) refresh logs the user out. AppKit skips its copy when this exists.
+const connectors =
+  isFrame || isWebappOrEmbed
+    ? [frameConnector()]
+    : [coinbaseWallet({ appName: PROJECT_NAME, appLogoUrl: metadata.icons[0] })]
 
 // Configure wagmi adapter with Frame-specific settings
 export const wagmiAdapter = new WagmiAdapter({
