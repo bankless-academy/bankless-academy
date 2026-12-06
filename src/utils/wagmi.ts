@@ -1,6 +1,7 @@
 import { PROJECT_NAME } from 'constants/index'
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi'
-import { coinbaseWallet } from 'wagmi/connectors'
+import { createConnector } from 'wagmi'
+import { baseAccount } from 'wagmi/connectors'
 import {
   mainnet,
   optimism,
@@ -44,6 +45,47 @@ export const metadata = {
 }
 
 // Check if we're in a Frame context
+// baseAccount() always sends wallet_connect, even when wagmi only restores a
+// session on page load. That needs a popup, which browsers block outside a
+// click, so a refresh showed "requires your permission to open a new window".
+// On reconnect, read the stored accounts instead (as wagmi's injected
+// connector does). A real connect still goes through baseAccount unchanged.
+function baseAccountConnector(parameters: Parameters<typeof baseAccount>[0]) {
+  return createConnector((config) => {
+    const inner = baseAccount(parameters)(config)
+    let listeners: [string, (...args: any[]) => void][] = []
+    return {
+      ...inner,
+      async connect(this: any, args: any = {}) {
+        if (args.isReconnecting) {
+          const accounts = await this.getAccounts()
+          if (accounts.length) {
+            if (!listeners.length) {
+              const provider: any = await this.getProvider()
+              listeners = [
+                ['accountsChanged', this.onAccountsChanged.bind(this)],
+                ['chainChanged', this.onChainChanged.bind(this)],
+                ['disconnect', this.onDisconnect.bind(this)],
+              ]
+              listeners.forEach(([event, fn]) => provider.on(event, fn))
+            }
+            return { accounts, chainId: await this.getChainId() }
+          }
+        }
+        return inner.connect.call(this, args)
+      },
+      async disconnect(this: any) {
+        if (listeners.length) {
+          const provider: any = await this.getProvider()
+          listeners.forEach(([event, fn]) => provider.removeListener(event, fn))
+          listeners = []
+        }
+        return inner.disconnect.call(this)
+      },
+    } as any
+  })
+}
+
 const isFrame = typeof window !== 'undefined' && window.self !== window.top
 
 // Check if we're in webapp or embed mode
@@ -54,14 +96,20 @@ const isWebappOrEmbed =
     localStorage.getItem('pwa') === 'true')
 
 // Add Frame connector if we're in a Frame or in webapp/embed mode
-// The Base/Coinbase connector is registered here, synchronously. AppKit adds
-// its own copy through a dynamic import, which can land after wagmi's
-// reconnect-on-load has run: the Base smart wallet then can't be restored and
-// a (hard) refresh logs the user out. AppKit skips its copy when this exists.
+// The Base connector (Base Account SDK) is registered here, synchronously.
+// AppKit adds its own copy through a dynamic import, which can land after
+// wagmi's reconnect-on-load has run: the Base session then can't be restored
+// and a (hard) refresh logs the user out. AppKit skips its copy when a
+// connector with id 'baseAccount' exists. Coinbase Wallet is left to AppKit.
 const connectors =
   isFrame || isWebappOrEmbed
     ? [frameConnector()]
-    : [coinbaseWallet({ appName: PROJECT_NAME, appLogoUrl: metadata.icons[0] })]
+    : [
+        baseAccountConnector({
+          appName: PROJECT_NAME,
+          appLogoUrl: metadata.icons[0],
+        }),
+      ]
 
 // Configure wagmi adapter with Frame-specific settings
 export const wagmiAdapter = new WagmiAdapter({
